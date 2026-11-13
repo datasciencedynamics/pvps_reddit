@@ -51,14 +51,22 @@ def build_system_prompt(codebook_path: Path) -> str:
 
 
 def call_anthropic(client, model: str, system: str, text: str) -> str:
-    msg = client.messages.create(
+    kwargs = dict(
         model=model,
-        max_tokens=300,
-        temperature=0,
+        max_tokens=800,
+        thinking={"type": "between_tools"},
         system=system,
         messages=[{"role": "user", "content": f"POST:\n{text}"}],
     )
-    return msg.content[0].text
+    # SDK >= 2 dropped the temperature kwarg; pass it through the raw body
+    # for determinism and fall back silently if the API refuses it.
+    try:
+        msg = client.messages.create(**kwargs, extra_body={"temperature": 0})
+    except Exception as err:
+        if "temperature" not in str(err).lower():
+            raise
+        msg = client.messages.create(**kwargs)
+    return next(b.text for b in msg.content if getattr(b, "type", "") == "text")
 
 
 def call_openai(client, model: str, system: str, text: str) -> str:
@@ -95,7 +103,7 @@ def main(
     output_data_file: Path = typer.Option(Path("data/labels/label_sample_llm.csv")),
     codebook: Path = typer.Option(Path("CODEBOOK.md")),
     provider: str = typer.Option("anthropic", help="anthropic or openai"),
-    model: str = typer.Option("claude-sonnet-4-5", help="Model name."),
+    model: str = typer.Option("claude-sonnet-5-5", help="Model name."),
     limit: int = typer.Option(0, help="Label only the first N unlabeled (0 = all)."),
     sleep: float = typer.Option(0.3, help="Seconds between calls."),
 ):

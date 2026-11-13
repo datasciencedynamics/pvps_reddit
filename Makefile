@@ -32,7 +32,7 @@ SEED       ?= 42
 
 # LLM annotator; needs ANTHROPIC_API_KEY (or OPENAI_API_KEY) in the env
 LLM_PROVIDER ?= anthropic
-LLM_MODEL    ?= claude-sonnet-4-5
+LLM_MODEL    ?= claude-sonnet-5-5
 LLM_LIMIT    ?= 0
 
 ############################## Training Globals ################################
