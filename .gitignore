@@ -1,0 +1,18 @@
+# data is never committed
+data/
+
+# python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# notebooks
+.ipynb_checkpoints/
+
+# models and outputs
+models/
+outputs/
+
+# OS
+.DS_Store
