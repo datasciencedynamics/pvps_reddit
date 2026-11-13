@@ -22,3 +22,4 @@ outputs/
 
 # OS
 .DS_Store.vscode/
+.vscode/
