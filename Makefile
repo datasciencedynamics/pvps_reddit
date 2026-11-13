@@ -5,7 +5,7 @@
 PROJECT_NAME = pvps_reddit
 PYTHON_VERSION = 3.12
 PYTHON_INTERPRETER = python
-VENV_DIR = pvps_venv
+VENV_DIR = .venv
 CONDA_ENV_NAME = conda_312
 MAKEFILE_DIR := $(dir $(abspath $(lastword $(MAKEFILE_LIST))))
 PROJECT_DIRECTORY := $(abspath $(MAKEFILE_DIR))
@@ -27,7 +27,13 @@ SINCE     ?= 2010-01-01
 # Annotation sample: random stratum for prevalence, enriched stratum for positives
 N_RANDOM   ?= 800
 N_ENRICHED ?= 700
+N_HUMAN    ?= 300
 SEED       ?= 42
+
+# LLM annotator; needs ANTHROPIC_API_KEY (or OPENAI_API_KEY) in the env
+LLM_PROVIDER ?= anthropic
+LLM_MODEL    ?= claude-sonnet-4-5
+LLM_LIMIT    ?= 0
 
 ############################## Training Globals ################################
 
@@ -151,6 +157,27 @@ label_sample:
 		--n-enriched $(N_ENRICHED) \
 		--seed $(SEED) \
 	2>&1 | tee data/labels/make_label_sample.txt
+
+## Draw the human gold subset (half random, half enriched) into data/labels
+.PHONY: human_subset
+human_subset:
+	$(PYTHON_INTERPRETER) $(PROJECT_DIRECTORY)/labeling/pick_human_subset.py \
+		--input-data-file ./data/labels/label_sample.csv \
+		--output-data-file ./data/labels/human_subset.csv \
+		--n $(N_HUMAN) \
+		--seed $(SEED)
+
+## LLM-label the full sample from CODEBOOK.md (resumable; LLM_LIMIT=50 for a trial)
+.PHONY: llm_label
+llm_label:
+	$(PYTHON_INTERPRETER) $(PROJECT_DIRECTORY)/labeling/llm_label.py \
+		--input-data-file ./data/labels/label_sample.csv \
+		--output-data-file ./data/labels/label_sample_llm.csv \
+		--codebook $(PROJECT_DIRECTORY)/CODEBOOK.md \
+		--provider $(LLM_PROVIDER) \
+		--model $(LLM_MODEL) \
+		--limit $(LLM_LIMIT) \
+	2>&1 | tee -a data/labels/llm_label.txt
 
 ################################################################################
 ############################## Master Pipeline #################################

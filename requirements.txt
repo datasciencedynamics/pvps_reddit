@@ -1,4 +1,9 @@
 pandas
 pyarrow
+numpy
 requests
 typer
+
+# LLM annotation (one of these, depending on LLM_PROVIDER)
+anthropic
+openai
