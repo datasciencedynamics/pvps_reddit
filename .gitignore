@@ -21,4 +21,4 @@ models/
 outputs/
 
 # OS
-.DS_Store
+.DS_Store.vscode/
