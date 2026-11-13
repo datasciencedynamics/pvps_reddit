@@ -111,11 +111,12 @@ def main(
         p_bert = np.asarray(pred.predict_proba(test["text"].tolist()))
         if p_bert.ndim == 2:
             p_bert = p_bert[:, -1]
-        cfg = json.loads((model_dir / "bertuner_config.json").read_text())
-        thr_bert = float(cfg.get("threshold", 0.5))
+        # the predictor already loaded the tuned threshold from bertuner_config.json
+        thr_bert = float(pred.threshold)
+        meta = pred.config.get("model_metadata", {})
         results["bert"] = boot_metrics(test[outcome], p_bert, thr_bert)
         results["bert"]["threshold"] = thr_bert
-        results["bert"]["model"] = cfg.get("model_name", cfg.get("model", ""))
+        results["bert"]["model"] = str(meta.get("model_name", meta.get("model", "")))
         typer.echo(f"\nbertuner final model (thr {thr_bert:.2f}):\n" + fmt(
             {k: v for k, v in results["bert"].items() if k not in ("threshold", "model")}))
         typer.echo("\ncalibration, BERT:")
