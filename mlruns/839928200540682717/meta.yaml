@@ -1,0 +1,9 @@
+artifact_location: file:///home/lshpaner/Python_Projects/pvps_reddit/mlruns/839928200540682717
+creation_time: 1794607790761
+effective_trace_archival_retention: null
+experiment_id: '839928200540682717'
+last_update_time: 1794607790761
+lifecycle_stage: active
+name: enhanced_expert_model_optimization_pvps_bertuner
+trace_location: null
+workspace: default

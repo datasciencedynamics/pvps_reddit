@@ -41,8 +41,9 @@ LLM_TAG      ?=
 
 # Label columns the classifier is trained on (defined in CODEBOOK.md)
 OUTCOMES = pvps
-# Hugging Face model names to fine-tune and compare
-MODELS   = bert-base-uncased roberta-base
+# bertuner encoder keys to search over (see modeling/train.py MODEL_CHOICES)
+MODELS   ?= distilbert bert-base roberta-base
+N_TRIALS ?= 10
 MAX_LEN  ?= 512
 
 # ------------------------------------------------------------------------------
@@ -205,6 +206,61 @@ agreement:
 		--sample-file ./data/labels/label_sample.csv \
 		--out-dir ./data/labels \
 	2>&1 | tee data/labels/agreement.txt
+
+################################################################################
+################################# Training #####################################
+################################################################################
+
+## Build train/val/test splits (test = human subset; LLM placeholder until labeled)
+.PHONY: build_splits
+build_splits:
+	$(PYTHON_INTERPRETER) $(PROJECT_DIRECTORY)/modeling/build_splits.py \
+		--sample-file ./data/labels/label_sample.csv \
+		--llm-file ./data/labels/label_sample_llm.csv \
+		--human-file ./data/labels/human_subset.csv \
+		--out-dir ./data/processed/splits \
+		--seed $(SEED) \
+	2>&1 | tee data/processed/build_splits.txt
+
+## Optuna search + final bertuner model per outcome (MODELS, N_TRIALS, MAX_LEN)
+.PHONY: train_bert
+train_bert:
+	@for outcome in $(OUTCOMES); do \
+		mkdir -p models/results/$$outcome; \
+		$(PYTHON_INTERPRETER) $(PROJECT_DIRECTORY)/modeling/train.py \
+			--outcome $$outcome \
+			--splits-dir ./data/processed/splits \
+			--models-dir ./models/results \
+			$(foreach m,$(MODELS),--models $(m)) \
+			--n-trials $(N_TRIALS) \
+			--max-length $(MAX_LEN) \
+			--seed $(SEED) \
+			2>&1 | tee models/results/$$outcome/train.txt; \
+	done
+
+## CPU smoke test: distilbert only, 2 trials, short inputs
+.PHONY: train_smoke
+train_smoke:
+	$(MAKE) train_bert MODELS=distilbert N_TRIALS=2 MAX_LEN=128
+
+## Baseline + BERT test metrics with bootstrap CIs and calibration
+.PHONY: eval_bert
+eval_bert:
+	@for outcome in $(OUTCOMES); do \
+		mkdir -p models/eval/$$outcome; \
+		$(PYTHON_INTERPRETER) $(PROJECT_DIRECTORY)/modeling/evaluation.py \
+			--outcome $$outcome \
+			--splits-dir ./data/processed/splits \
+			--models-dir ./models/results \
+			--eval-dir ./models/eval \
+			2>&1 | tee models/eval/$$outcome/eval.txt; \
+	done
+
+train_eval_pipeline: build_splits train_bert eval_bert
+
+.PHONY: mlflow_ui
+mlflow_ui:
+	mlflow ui --backend-store-uri mlruns --host 0.0.0.0 --port 5501
 
 ################################################################################
 ############################## Master Pipeline #################################

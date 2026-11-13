@@ -5,6 +5,9 @@ requests
 typer
 scikit-learn
 
+# modeling
+bertuner
+
 # LLM annotation (one of these, depending on LLM_PROVIDER)
 anthropic
 openai
