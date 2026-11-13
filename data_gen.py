@@ -42,21 +42,55 @@ FIELDS = [
 ]
 
 
+def get_page(params: dict, max_tries: int = 6) -> list[dict]:
+    """One API call with exponential backoff on 4xx/5xx or network errors.
+
+    Arctic Shift rate-limits with 422/429 mid-stream; waiting and retrying
+    is enough. Gives up after `max_tries`.
+    """
+    wait = 5.0
+    for attempt in range(1, max_tries + 1):
+        try:
+            resp = requests.get(API_URL, params=params, timeout=60)
+            if resp.status_code in (422, 429, 500, 502, 503, 504):
+                raise requests.HTTPError(f"{resp.status_code}", response=resp)
+            resp.raise_for_status()
+            return resp.json().get("data", [])
+        except (requests.HTTPError, requests.ConnectionError,
+                requests.Timeout) as err:
+            if attempt == max_tries:
+                raise
+            typer.echo(f"    retry {attempt}/{max_tries} after {err}; "
+                       f"sleeping {wait:.0f}s")
+            time.sleep(wait)
+            wait = min(wait * 2, 120)
+    return []
+
+
 def fetch_subreddit(
     subreddit: str,
     since: int,
     until: int,
+    out: Path,
     page_size: int = 100,
-    sleep: float = 1.0,
+    sleep: float = 1.5,
+    checkpoint_every: int = 20,
 ) -> pd.DataFrame:
     """Page through the Arctic Shift API by created_utc, ascending.
 
-    Each request returns up to `page_size` posts. We advance `after`
-    to the last post's created_utc + 1 second and stop when the API
-    returns nothing.
+    Resumes from an existing Parquet at `out` if present. Writes a
+    checkpoint every `checkpoint_every` pages so a crash loses little.
     """
-    rows = []
+    rows: list[dict] = []
     after = since
+    if out.exists():
+        prev = pd.read_parquet(out)
+        if len(prev):
+            rows = prev.to_dict("records")
+            after = int(pd.Timestamp(prev["created_utc"].max()).timestamp()) + 1
+            typer.echo(f"  resuming from {len(rows):,} saved posts")
+
+    page = 0
     while True:
         params = {
             "subreddit": subreddit,
@@ -65,17 +99,28 @@ def fetch_subreddit(
             "limit": page_size,
             "sort": "asc",
         }
-        resp = requests.get(API_URL, params=params, timeout=60)
-        resp.raise_for_status()
-        batch = resp.json().get("data", [])
+        batch = get_page(params)
         if not batch:
             break
         rows.extend({k: post.get(k) for k in FIELDS} for post in batch)
         after = batch[-1]["created_utc"] + 1
+        page += 1
         typer.echo(f"  {subreddit}: {len(rows):>7} posts, up to "
                    f"{datetime.fromtimestamp(after, tz=timezone.utc):%Y-%m-%d}")
+        if page % checkpoint_every == 0:
+            save(pd.DataFrame(rows), out)
         time.sleep(sleep)  # be polite to a free API
     return pd.DataFrame(rows)
+
+
+def save(df: pd.DataFrame, out: Path, csv: bool = False) -> None:
+    """Normalise created_utc to a UTC timestamp and write Parquet (+CSV)."""
+    df = df.copy()
+    if not pd.api.types.is_datetime64_any_dtype(df["created_utc"]):
+        df["created_utc"] = pd.to_datetime(df["created_utc"], unit="s", utc=True)
+    df.to_parquet(out, index=False)
+    if csv:
+        df.to_csv(out.with_suffix(".csv"), index=False)
 
 
 @app.command()
@@ -98,14 +143,10 @@ def main(
 
     for sub in subreddit:
         typer.echo(f"Fetching r/{sub} ...")
-        df = fetch_subreddit(sub, since_ts, until_ts)
-        df["created_utc"] = pd.to_datetime(df["created_utc"], unit="s", utc=True)
-
         out = DATA_DIR / f"{sub.lower()}_posts.parquet"
-        df.to_parquet(out, index=False)
+        df = fetch_subreddit(sub, since_ts, until_ts, out)
+        save(df, out, csv=csv)
         typer.echo(f"Saved {len(df):,} posts -> {out}")
-        if csv:
-            df.to_csv(out.with_suffix(".csv"), index=False)
 
 
 if __name__ == "__main__":
