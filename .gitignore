@@ -16,8 +16,9 @@ pyvenv.cfg
 # notebooks
 .ipynb_checkpoints/
 
-# models and outputs
+# models, experiment tracking, outputs
 models/
+mlruns/
 outputs/
 
 # editor

@@ -35,6 +35,23 @@ MODEL_CHOICES = {
 }
 
 
+def to_jsonable(v):
+    """Coerce numpy / pandas / torch values into plain Python for JSON."""
+    if isinstance(v, dict):
+        return {k: to_jsonable(x) for k, x in v.items()}
+    if isinstance(v, (list, tuple)):
+        return [to_jsonable(x) for x in v]
+    if isinstance(v, pd.Series):
+        return v.to_dict()
+    if isinstance(v, pd.DataFrame):
+        return v.to_dict("records")
+    if hasattr(v, "tolist"):          # numpy scalars/arrays, torch tensors
+        return v.tolist()
+    if hasattr(v, "__float__"):
+        return float(v)
+    return v if isinstance(v, (str, int, float, bool, type(None))) else str(v)
+
+
 @app.command()
 def main(
     outcome: str = typer.Option("pvps", help="Target column: pvps or regret."),
@@ -80,7 +97,7 @@ def main(
     typer.echo(f"best {optimize_metric} on val: {best:.4f}")
 
     metrics, model, test_ds = clf.train_final_model()
-    metrics = {k: (float(v) if hasattr(v, "__float__") else v) for k, v in metrics.items()}
+    metrics = {k: to_jsonable(v) for k, v in metrics.items()}
     metrics["test_label_source"] = src
     (out / "final_metrics.json").write_text(json.dumps(metrics, indent=2))
     typer.echo(json.dumps(metrics, indent=2))
