@@ -18,38 +18,22 @@ Usage:
     python labeling/agreement.py
 """
 
+import sys
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # project root
 
 import numpy as np
 import pandas as pd
 import typer
-from sklearn.metrics import cohen_kappa_score, confusion_matrix
+from sklearn.metrics import confusion_matrix
+
+from core.stats import kappa_ci, wilson
 
 app = typer.Typer(add_completion=False)
 FIELDS = ["pvps", "regret", "secondhand", "stage"]
 
 
-def kappa_ci(a, b, n_boot=2000, seed=42):
-    """Cohen's kappa with a percentile bootstrap CI."""
-    a, b = np.asarray(a), np.asarray(b)
-    k = cohen_kappa_score(a, b)
-    rng = np.random.default_rng(seed)
-    boots = []
-    for _ in range(n_boot):
-        i = rng.integers(0, len(a), len(a))
-        if len(set(a[i]) | set(b[i])) < 2:
-            continue
-        boots.append(cohen_kappa_score(a[i], b[i]))
-    lo, hi = np.percentile(boots, [2.5, 97.5])
-    return k, lo, hi
-
-
-def wilson(p_hat, n, z=1.96):
-    """Wilson score interval for a proportion."""
-    denom = 1 + z**2 / n
-    centre = (p_hat + z**2 / (2 * n)) / denom
-    half = z * np.sqrt(p_hat * (1 - p_hat) / n + z**2 / (4 * n**2)) / denom
-    return centre - half, centre + half
 
 
 @app.command()
@@ -78,6 +62,19 @@ def main(
     typer.echo("\nLLM stage distribution, random stratum:")
     typer.echo(rand["llm_stage"].value_counts(normalize=True)
                .round(3).to_string())
+
+    # per-subreddit, and among late-stage posts only (the self-selection view)
+    typer.echo("\nPVPS prevalence by subreddit, random stratum:")
+    for sub, g in rand.groupby("subreddit"):
+        ps = g["llm_pvps"].mean()
+        lo_s, hi_s = wilson(ps, len(g))
+        typer.echo(f"  {sub:<20} {ps:.1%} ({lo_s:.1%} to {hi_s:.1%}), n={len(g)}")
+    late = rand[rand["llm_stage"] == "late"]
+    if len(late):
+        pl = late["llm_pvps"].mean()
+        lo_l, hi_l = wilson(pl, len(late))
+        typer.echo(f"\nPVPS among late-stage posts only: "
+                   f"{pl:.1%} ({lo_l:.1%} to {hi_l:.1%}), n={len(late)}")
 
     # ---- agreement on the human-labeled subset -----------------------------
     done = human.dropna(subset=["pvps"])

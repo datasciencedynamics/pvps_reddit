@@ -34,6 +34,8 @@ SEED       ?= 42
 LLM_PROVIDER ?= anthropic
 LLM_MODEL    ?= claude-sonnet-5-5
 LLM_LIMIT    ?= 0
+# suffix for the output file; a second rater uses e.g. LLM_TAG=_openai
+LLM_TAG      ?=
 
 ############################## Training Globals ################################
 
@@ -172,12 +174,27 @@ human_subset:
 llm_label:
 	$(PYTHON_INTERPRETER) $(PROJECT_DIRECTORY)/labeling/llm_label.py \
 		--input-data-file ./data/labels/label_sample.csv \
-		--output-data-file ./data/labels/label_sample_llm.csv \
+		--output-data-file ./data/labels/label_sample_llm$(LLM_TAG).csv \
 		--codebook $(PROJECT_DIRECTORY)/CODEBOOK.md \
 		--provider $(LLM_PROVIDER) \
 		--model $(LLM_MODEL) \
 		--limit $(LLM_LIMIT) \
-	2>&1 | tee -a data/labels/llm_label.txt
+	2>&1 | tee -a data/labels/llm_label$(LLM_TAG).txt
+
+## Second LLM rater (OpenAI) into its own file; needs OPENAI_API_KEY
+.PHONY: llm_label_openai
+llm_label_openai:
+	$(MAKE) llm_label LLM_PROVIDER=openai LLM_MODEL=gpt-4o-mini LLM_TAG=_openai
+
+## LLM vs LLM agreement on all 1,500 (Sonnet vs OpenAI)
+.PHONY: llm_vs_llm
+llm_vs_llm:
+	$(PYTHON_INTERPRETER) $(PROJECT_DIRECTORY)/labeling/llm_vs_llm.py \
+		--file-a ./data/labels/label_sample_llm.csv \
+		--file-b ./data/labels/label_sample_llm_openai.csv \
+		--sample-file ./data/labels/label_sample.csv \
+		--out-dir ./data/labels \
+	2>&1 | tee data/labels/llm_vs_llm.txt
 
 ## Human vs LLM kappa, confusion tables, disagreement list, LLM prevalence
 .PHONY: agreement

@@ -20,6 +20,8 @@ pyvenv.cfg
 models/
 outputs/
 
-# OS
-.DS_Store.vscode/
+# editor
 .vscode/
+
+# OS
+.DS_Store
