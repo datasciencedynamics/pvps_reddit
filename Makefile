@@ -179,6 +179,16 @@ llm_label:
 		--limit $(LLM_LIMIT) \
 	2>&1 | tee -a data/labels/llm_label.txt
 
+## Human vs LLM kappa, confusion tables, disagreement list, LLM prevalence
+.PHONY: agreement
+agreement:
+	$(PYTHON_INTERPRETER) $(PROJECT_DIRECTORY)/labeling/agreement.py \
+		--human-file ./data/labels/human_subset.csv \
+		--llm-file ./data/labels/label_sample_llm.csv \
+		--sample-file ./data/labels/label_sample.csv \
+		--out-dir ./data/labels \
+	2>&1 | tee data/labels/agreement.txt
+
 ################################################################################
 ############################## Master Pipeline #################################
 ################################################################################

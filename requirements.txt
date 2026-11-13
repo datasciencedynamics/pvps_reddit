@@ -3,6 +3,7 @@ pyarrow
 numpy
 requests
 typer
+scikit-learn
 
 # LLM annotation (one of these, depending on LLM_PROVIDER)
 anthropic

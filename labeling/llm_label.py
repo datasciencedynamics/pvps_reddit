@@ -66,6 +66,7 @@ def call_anthropic(client, model: str, system: str, text: str) -> str:
         if "temperature" not in str(err).lower():
             raise
         msg = client.messages.create(**kwargs)
+    # the reply may carry a thinking block first; take the first text block
     return next(b.text for b in msg.content if getattr(b, "type", "") == "text")
 
 
