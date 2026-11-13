@@ -5,7 +5,7 @@
 PROJECT_NAME = pvps_reddit
 PYTHON_VERSION = 3.12
 PYTHON_INTERPRETER = python
-VENV_DIR = .venv
+VENV_DIR = pvps_venv
 CONDA_ENV_NAME = conda_312
 MAKEFILE_DIR := $(dir $(abspath $(lastword $(MAKEFILE_LIST))))
 PROJECT_DIRECTORY := $(abspath $(MAKEFILE_DIR))

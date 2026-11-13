@@ -4,8 +4,14 @@ data/
 # python
 __pycache__/
 *.pyc
+
+# any virtual environment, whatever it's named
 .venv/
 venv/
+*venv*/
+*_env/
+.conda/
+pyvenv.cfg
 
 # notebooks
 .ipynb_checkpoints/
