@@ -1,6 +1,17 @@
-# pvps_reddit
-
-Definition-based measurement of chronic post-vasectomy pain (PVPS) in Reddit posts: a published codebook, LLM annotation under that codebook, a distilled RoBERTa classifier, and a head-to-head comparison against keyword counting on the same posts.
+<p align="left">
+  <img src="https://raw.githubusercontent.com/datasciencedynamics/datasciencedynamics.github.io/refs/heads/main/Astro/public/data_science_dynamics_logo.svg" alt="Data Science Dynamics" width="250"/>
+</p>
+<table border="0" cellspacing="0" cellpadding="0">
+  <tr>
+    <td valign="middle">
+      <h1>pvps_reddit</h1>
+      <p>Definition-based measurement of chronic post-vasectomy pain (PVPS) in Reddit posts: a published codebook, LLM annotation under that codebook, a distilled RoBERTa classifier, and a head-to-head comparison against keyword counting on the same posts.</p>
+    </td>
+    <td valign="middle" width="200" align="center">
+      <img src="https://raw.githubusercontent.com/datasciencedynamics/pvps_reddit/refs/heads/main/assets/logo.svg" alt="pvps_reddit" width="200"/>
+    </td>
+  </tr>
+</table>
 
 **Core finding (preliminary).** On 691 randomly sampled r/Vasectomy posts, 48.6% mention a pain word, 27.5% mention a pain word and a duration word, and 4.6% (95% CI 3.3 to 6.5) describe pain persisting three or more months post-procedure under a written clinical definition. Only about one in five posts that mention pain meets the definition. Two independent LLM raters applying the codebook agree at Cohen's kappa 0.94 on the PVPS label (n = 900).
 
@@ -345,7 +356,7 @@ A manuscript is in preparation. Until then:
 
 ```
 Shpaner L. pvps_reddit: definition-based measurement of post-vasectomy pain in online forums.
-GitHub repository, 2026. https://github.com/lshpaner/pvps_reddit
+GitHub repository, 2026. https://github.com/datasciencedynamics/pvps_reddit
 ```
 
 Prior work this project responds to:

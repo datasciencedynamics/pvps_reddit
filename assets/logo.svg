@@ -1,0 +1,84 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 377.48 377.48" width="377" height="377" role="img" aria-label="PVPS">
+<title>PVPS</title>
+<defs>
+  <clipPath id="disc"><circle cx="188.74" cy="188.74" r="178"/></clipPath>
+</defs>
+
+<g clip-path="url(#disc)">
+  <g transform="translate(0 38)">
+    <!-- whole scene shakes on the snip -->
+    <animateTransform attributeName="transform" type="translate" additive="sum" dur="6s" repeatCount="indefinite"
+      keyTimes="0;0.38;0.39;0.40;0.41;0.42;0.43;1"
+      values="0 0;0 0;-3 2;3 -2;-2 1;2 -1;0 0;0 0"/>
+
+    <!-- vas deferens: two segments with round caps -->
+    <path fill="none" stroke="#B3B3B3" stroke-width="46" stroke-linecap="round" d="M-10 188.74 H 214"/>
+    <path fill="none" stroke="#B3B3B3" stroke-width="46" stroke-linecap="round" d="M260 188.74 H 400"/>
+    <path fill="none" stroke="#FFFFFF" stroke-width="22" stroke-linecap="round" d="M-10 188.74 H 208"/>
+    <path fill="none" stroke="#FFFFFF" stroke-width="22" stroke-linecap="round" d="M266 188.74 H 400"/>
+
+    <!-- bridge: makes the tube look intact until the snip -->
+    <g>
+      <animate attributeName="opacity" dur="6s" repeatCount="indefinite" keyTimes="0;0.37;0.375;1" values="1;1;0;0"/>
+      <path fill="none" stroke="#B3B3B3" stroke-width="46" d="M-10 188.74 H 400"/>
+      <path fill="none" stroke="#FFFFFF" stroke-width="22" d="M-10 188.74 H 400"/>
+    </g>
+
+    <!-- sperm: swims in, reaches the sealed end, bounces, fades -->
+    <g>
+      <animateTransform attributeName="transform" type="translate" dur="6s" repeatCount="indefinite"
+        calcMode="spline" keySplines="0.3 0 0.7 1;0.2 0 0.4 1;0.4 0 0.2 1;0.4 0 0.2 1;0 0 1 1"
+        keyTimes="0;0.55;0.59;0.66;0.92;1"
+        values="-70 0;12 0;-14 0;-6 0;-6 0;-70 0"/>
+      <animate attributeName="opacity" dur="6s" repeatCount="indefinite"
+        keyTimes="0;0.08;0.66;0.82;0.92;0.93;1" values="0;1;1;1;0;0;0"/>
+      <path fill="none" stroke="#1F6FB2" stroke-width="7" stroke-linecap="round"
+        d="M166 188.74 C 150 176, 134 201, 118 188.74 S 86 176, 70 188.74 S 38 201, 22 188.74">
+        <animate attributeName="d" dur="0.55s" repeatCount="indefinite"
+          values="M166 188.74 C 150 176, 134 201, 118 188.74 S 86 176, 70 188.74 S 38 201, 22 188.74;
+                  M166 188.74 C 150 201, 134 176, 118 188.74 S 86 201, 70 188.74 S 38 176, 22 188.74;
+                  M166 188.74 C 150 176, 134 201, 118 188.74 S 86 176, 70 188.74 S 38 201, 22 188.74"/>
+      </path>
+      <ellipse cx="178" cy="188.74" rx="20" ry="13" fill="#1F6FB2"/>
+      <ellipse cx="184" cy="185" rx="6" ry="4" fill="#FFFFFF" opacity="0.6"/>
+    </g>
+
+    <!-- bump burst when the sperm hits the sealed end -->
+    <g stroke="#B4233C" stroke-width="5" stroke-linecap="round" fill="none" opacity="0">
+      <animate attributeName="opacity" dur="6s" repeatCount="indefinite" keyTimes="0;0.55;0.57;0.65;1" values="0;0;1;0;0"/>
+      <path d="M222 160 l-8 -12 M222 217 l-8 12 M216 188.74 h-14"/>
+    </g>
+
+    <!-- scissors: descend, snip, lift away -->
+    <g>
+      <animateTransform attributeName="transform" type="translate" dur="6s" repeatCount="indefinite"
+        calcMode="spline" keySplines="0 0 1 1;0.3 0 0.2 1;0 0 1 1;0.4 0 0.6 1;0 0 1 1"
+        keyTimes="0;0.16;0.30;0.44;0.56;1"
+        values="237 -160;237 -160;237 157;237 157;237 -160;237 -160"/>
+      <g transform="scale(0.72)">
+      <!-- blade A -->
+      <g>
+        <animateTransform attributeName="transform" type="rotate" dur="6s" repeatCount="indefinite"
+          keyTimes="0;0.32;0.37;0.38;0.46;0.50;1" values="-24;-24;-2;-2;-2;-24;-24"/>
+        <path d="M-8 0 L0 74 L8 0 Z" fill="#808080"/>
+        <circle cx="-22" cy="-30" r="17" fill="none" stroke="#B4233C" stroke-width="9"/>
+      </g>
+      <!-- blade B -->
+      <g>
+        <animateTransform attributeName="transform" type="rotate" dur="6s" repeatCount="indefinite"
+          keyTimes="0;0.32;0.37;0.38;0.46;0.50;1" values="24;24;2;2;2;24;24"/>
+        <path d="M-8 0 L0 74 L8 0 Z" fill="#8f8f8f"/>
+        <circle cx="22" cy="-30" r="17" fill="none" stroke="#B4233C" stroke-width="9"/>
+      </g>
+      <circle r="6" fill="#B4233C"/>
+      </g>
+    </g>
+  </g>
+</g>
+
+<!-- ring -->
+<circle cx="188.74" cy="188.74" r="183.75" fill="none" stroke="#B4233C" stroke-width="10"/>
+
+<!-- wordmark inside the disc -->
+<text x="188.74" y="108" font-family="'Segoe UI', Helvetica, Arial, sans-serif" font-weight="700" font-size="60" letter-spacing="8" fill="#B4233C" text-anchor="middle">PVPS</text>
+</svg>
