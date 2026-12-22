@@ -51,23 +51,33 @@ def build_system_prompt(codebook_path: Path) -> str:
 
 
 def call_anthropic(client, model: str, system: str, text: str) -> str:
-    kwargs = dict(
+    base = dict(
         model=model,
         max_tokens=800,
-        thinking={"type": "between_tools"},
         system=system,
         messages=[{"role": "user", "content": f"POST:\n{text}"}],
     )
-    # SDK >= 2 dropped the temperature kwarg; pass it through the raw body
-    # for determinism and fall back silently if the API refuses it.
-    try:
-        msg = client.messages.create(**kwargs, extra_body={"temperature": 0})
-    except Exception as err:
-        if "temperature" not in str(err).lower():
-            raise
-        msg = client.messages.create(**kwargs)
-    # the reply may carry a thinking block first; take the first text block
-    return next(b.text for b in msg.content if getattr(b, "type", "") == "text")
+    # Model families differ in how thinking is turned off; try each form,
+    # and pass temperature 0 through the raw body for determinism.
+    variants = [
+        {"thinking": {"type": "between_tools"}},
+        {"thinking": {"type": "disabled"}},
+        {},
+    ]
+    last = None
+    for extra in variants:
+        for body in ({"temperature": 0}, {}):
+            try:
+                msg = client.messages.create(**base, **extra, extra_body=body)
+                return next(b.text for b in msg.content
+                            if getattr(b, "type", "") == "text")
+            except Exception as err:
+                last = err
+                low = str(err).lower()
+                if "thinking" in low or "temperature" in low:
+                    continue
+                raise
+    raise last
 
 
 def call_openai(client, model: str, system: str, text: str) -> str:
@@ -145,8 +155,11 @@ def main(
             rec["llm_model"] = model
             n_ok += 1
         except Exception as err:  # keep going; failures are re-tried on rerun
-            typer.echo(f"  [{row.order}] failed: {err}")
+            typer.echo(f"  [{row.order}] failed: {type(err).__name__}: {err}")
             n_fail += 1
+            if "credit balance" in str(err).lower():
+                typer.echo("billing error, stopping; add credits and rerun")
+                break
             time.sleep(2)
             continue
         pd.DataFrame([rec]).to_csv(output_data_file, mode="a",

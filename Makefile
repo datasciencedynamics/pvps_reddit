@@ -170,6 +170,40 @@ human_subset:
 		--n $(N_HUMAN) \
 		--seed $(SEED)
 
+## Label human_subset.csv in the terminal, one post at a time (resumable; LABEL_LIMIT=50)
+LABEL_LIMIT ?= 0
+.PHONY: label
+label:
+	$(PYTHON_INTERPRETER) $(PROJECT_DIRECTORY)/labeling/label_cli.py \
+		--file ./data/labels/human_subset.csv \
+		--limit $(LABEL_LIMIT)
+
+## Build a phone-friendly HTML survey for a reviewer (SURVEY_NAME, SURVEY_RANDOM, SURVEY_DISAGREE)
+SURVEY_NAME     ?= reviewer
+SURVEY_RANDOM   ?= 25
+SURVEY_DISAGREE ?= 25
+.PHONY: survey
+survey:
+	$(PYTHON_INTERPRETER) $(PROJECT_DIRECTORY)/labeling/make_survey.py \
+		--name $(SURVEY_NAME) \
+		--human-file ./data/labels/human_subset.csv \
+		--llm-a ./data/labels/label_sample_llm.csv \
+		--llm-b ./data/labels/label_sample_llm_opus.csv \
+		--n-random $(SURVEY_RANDOM) \
+		--n-disagree $(SURVEY_DISAGREE) \
+		--out-dir ./data/labels \
+		--seed $(SEED)
+
+## Import a returned survey CSV (SURVEY_CSV=path) into human_labels.csv and human_subset.csv
+SURVEY_CSV ?=
+.PHONY: import_survey
+import_survey:
+	$(PYTHON_INTERPRETER) $(PROJECT_DIRECTORY)/labeling/import_survey.py \
+		--csv "$(SURVEY_CSV)" \
+		--labels-file ./data/labels/human_labels.csv \
+		--subset-file ./data/labels/human_subset.csv \
+		--write-subset
+
 ## LLM-label the full sample from CODEBOOK.md (resumable; LLM_LIMIT=50 for a trial)
 .PHONY: llm_label
 llm_label:
@@ -187,15 +221,25 @@ llm_label:
 llm_label_openai:
 	$(MAKE) llm_label LLM_PROVIDER=openai LLM_MODEL=gpt-4o-mini LLM_TAG=_openai
 
-## LLM vs LLM agreement on all 1,500 (Sonnet vs OpenAI)
+## LLM vs LLM agreement on all 1,500 (Sonnet vs Opus by default; LLM_B_FILE overrides)
+LLM_B_FILE ?= ./data/labels/label_sample_llm_opus.csv
 .PHONY: llm_vs_llm
 llm_vs_llm:
 	$(PYTHON_INTERPRETER) $(PROJECT_DIRECTORY)/labeling/llm_vs_llm.py \
 		--file-a ./data/labels/label_sample_llm.csv \
-		--file-b ./data/labels/label_sample_llm_openai.csv \
+		--file-b $(LLM_B_FILE) \
 		--sample-file ./data/labels/label_sample.csv \
 		--out-dir ./data/labels \
 	2>&1 | tee data/labels/llm_vs_llm.txt
+
+## Keyword (Pimbblet-style) labels on the same sample, with prevalence comparison
+.PHONY: keyword_label
+keyword_label:
+	$(PYTHON_INTERPRETER) $(PROJECT_DIRECTORY)/labeling/keyword_label.py \
+		--sample-file ./data/labels/label_sample.csv \
+		--llm-file ./data/labels/label_sample_llm.csv \
+		--output-file ./data/labels/label_sample_keyword.csv \
+	2>&1 | tee data/labels/keyword_label.txt
 
 ## Human vs LLM kappa, confusion tables, disagreement list, LLM prevalence
 .PHONY: agreement
@@ -218,6 +262,7 @@ build_splits:
 		--sample-file ./data/labels/label_sample.csv \
 		--llm-file ./data/labels/label_sample_llm.csv \
 		--human-file ./data/labels/human_subset.csv \
+		--llm-b-file ./data/labels/label_sample_llm_opus.csv \
 		--out-dir ./data/processed/splits \
 		--seed $(SEED) \
 	2>&1 | tee data/processed/build_splits.txt
@@ -238,6 +283,20 @@ train_bert:
 			2>&1 | tee models/results/$$outcome/train.txt; \
 	done
 
+## Text-only CatBoost via model_tuner on the same splits (CAT_N_ITER overrides config)
+CAT_N_ITER ?= 0
+.PHONY: train_cat
+train_cat:
+	@for outcome in $(OUTCOMES); do \
+		mkdir -p models/results/$$outcome; \
+		$(PYTHON_INTERPRETER) $(PROJECT_DIRECTORY)/modeling/train_cat.py \
+			--outcome $$outcome \
+			--splits-dir ./data/processed/splits \
+			--results-dir ./models/results \
+			--n-iter $(CAT_N_ITER) \
+			2>&1 | tee models/results/$$outcome/train_cat.txt; \
+	done
+
 ## CPU smoke test: distilbert only, 2 trials, short inputs
 .PHONY: train_smoke
 train_smoke:
@@ -256,7 +315,7 @@ eval_bert:
 			2>&1 | tee models/eval/$$outcome/eval.txt; \
 	done
 
-train_eval_pipeline: build_splits train_bert eval_bert
+train_eval_pipeline: build_splits train_bert train_cat eval_bert
 
 .PHONY: mlflow_ui
 mlflow_ui:

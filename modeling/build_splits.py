@@ -40,6 +40,8 @@ def main(
     sample_file: Path = typer.Option(Path("data/labels/label_sample.csv")),
     llm_file: Path = typer.Option(Path("data/labels/label_sample_llm.csv")),
     human_file: Path = typer.Option(Path("data/labels/human_subset.csv")),
+    llm_b_file: Path = typer.Option(Path("data/labels/label_sample_llm_opus.csv"),
+                                    help="Second LLM rater, used for consensus test labels."),
     out_dir: Path = typer.Option(Path("data/processed/splits")),
     val_frac: float = typer.Option(0.2, help="Share of non-test posts held out for validation."),
     seed: int = typer.Option(42),
@@ -58,11 +60,21 @@ def main(
             test[t] = test[t].astype(float).astype(int)
         test["label_source"] = "human"
         typer.echo("test labels: HUMAN (gold)")
+    elif llm_b_file.exists():
+        # consensus: keep subset posts where both LLM raters agree on pvps
+        b = pd.read_csv(llm_b_file)[["id", "llm_pvps", "llm_regret"]]
+        both = llm[llm["id"].isin(test_ids)].merge(b, on="id", suffixes=("", "_b"))
+        agree = both["pvps"] == both["llm_pvps"]
+        test = both.loc[agree, ["id"] + TARGETS].copy()
+        test["label_source"] = "consensus"
+        typer.echo(f"test labels: CONSENSUS of two LLM raters on pvps "
+                   f"({agree.sum()} of {len(both)} subset posts agree; "
+                   f"{(~agree).sum()} disagreements dropped from test)")
     else:
         test = llm[llm["id"].isin(test_ids)].copy()
         test["label_source"] = "llm_placeholder"
-        typer.echo("test labels: LLM PLACEHOLDER. Fill in human_subset.csv "
-                   "and rerun before reporting any test metric.")
+        typer.echo("test labels: LLM PLACEHOLDER. Add a second rater file or "
+                   "human labels before reporting any test metric.")
     test = test.merge(sample, on="id")
 
     # ---- train / val: everything else, LLM-labeled -------------------------
