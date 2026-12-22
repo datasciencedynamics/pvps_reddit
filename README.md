@@ -4,7 +4,7 @@
 <table border="0" cellspacing="0" cellpadding="0">
   <tr>
     <td valign="middle">
-      <h1>pvps_reddit</h1>
+      <h1>PVPS Reddit</h1>
       <p>Definition-based measurement of chronic post-vasectomy pain (PVPS) in Reddit posts: a published codebook, LLM annotation under that codebook, a distilled RoBERTa classifier, and a head-to-head comparison against keyword counting on the same posts.</p>
     </td>
     <td valign="middle" width="200" align="center">
