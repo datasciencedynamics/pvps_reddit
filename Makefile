@@ -302,7 +302,7 @@ train_cat:
 train_smoke:
 	$(MAKE) train_bert MODELS=distilbert N_TRIALS=2 MAX_LEN=128
 
-## Baseline + BERT test metrics with bootstrap CIs and calibration
+## Baseline + CatBoost + BERT test metrics with bootstrap CIs and calibration
 .PHONY: eval_bert
 eval_bert:
 	@for outcome in $(OUTCOMES); do \
@@ -315,7 +315,27 @@ eval_bert:
 			2>&1 | tee models/eval/$$outcome/eval.txt; \
 	done
 
-train_eval_pipeline: build_splits train_bert train_cat eval_bert
+## Score every cleaned post with the final BERT model (for the trend figure)
+.PHONY: score_corpus
+score_corpus:
+	@for outcome in $(OUTCOMES); do \
+		$(PYTHON_INTERPRETER) $(PROJECT_DIRECTORY)/modeling/score_corpus.py \
+			--outcome $$outcome \
+			--posts-file ./data/processed/posts.parquet \
+			--models-dir ./models/results \
+			--output-file ./data/processed/posts_scored.parquet \
+			2>&1 | tee data/processed/score_corpus.txt; \
+	done
+
+## Execute the paper-results notebook headless (tables + figures -> outputs/paper/)
+.PHONY: paper_results
+paper_results:
+	mkdir -p outputs/paper
+	jupyter nbconvert --to notebook --execute notebooks/paper_results.ipynb \
+		--output paper_results_executed.ipynb --output-dir outputs \
+		--ExecutePreprocessor.timeout=1800
+
+train_eval_pipeline: build_splits train_bert train_cat eval_bert score_corpus
 
 .PHONY: mlflow_ui
 mlflow_ui:

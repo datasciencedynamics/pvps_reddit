@@ -29,9 +29,9 @@ from core.stats import wilson
 
 app = typer.Typer(add_completion=False)
 
-PAIN = re.compile(r"\b(pain|painful|ache|aching|achy|hurt|hurts|hurting|sore|"
+PAIN = re.compile(r"\b(?:pain|painful|ache|aching|achy|hurt|hurts|hurting|sore|"
                   r"soreness|discomfort|tender|pvps|orchialgia)\b", re.I)
-DURATION = re.compile(r"\b(\d+\s*(months?|mos?|years?|yrs?)|month|months|year|"
+DURATION = re.compile(r"\b(?:\d+\s*(?:months?|mos?|years?|yrs?)|month|months|year|"
                       r"years|chronic|permanent|long[- ]term|still)\b", re.I)
 REGRET = re.compile(r"\bregret", re.I)
 

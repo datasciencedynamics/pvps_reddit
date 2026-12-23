@@ -1,8 +1,8 @@
 """
 modeling/evaluation.py
 
-Evaluate the final bertuner model and a TF-IDF + logistic regression
-baseline on the test split. Reports AUC, average precision, Brier score,
+Evaluate the final bertuner model, the calibrated CatBoost text model,
+and a TF-IDF + logistic regression baseline on the test split. Reports AUC, average precision, Brier score,
 and F1 at the tuned threshold, each with a bootstrap 95% CI, plus a
 calibration table. Writes test predictions and metrics to models/eval/.
 
@@ -80,8 +80,10 @@ def main(
     val = pd.read_csv(splits_dir / "val.csv")
     test = pd.read_csv(splits_dir / "test.csv")
     src = test["label_source"].iloc[0]
-    typer.echo(f"test labels are {src}" + (
-        "" if src == "human" else "  <-- placeholder, do not report"))
+    note = {"human": "human-adjudicated",
+            "consensus": "LLM rater consensus (reportable; state the no-human-labels limitation)",
+            }.get(src, "LLM placeholder, NOT reportable")
+    typer.echo(f"test labels are {src}: {note}")
     out = eval_dir / outcome
     out.mkdir(parents=True, exist_ok=True)
     results = {"test_label_source": src, "n_test": int(len(test))}
@@ -103,6 +105,26 @@ def main(
     typer.echo(f"\nTF-IDF + LR baseline (thr {thr_base:.2f}):\n" + fmt(
         {k: v for k, v in results["baseline"].items() if k != "threshold"}))
 
+    preds = test[["id", "subreddit", "stratum", outcome]].assign(p_baseline=p_base)
+
+    # ---- CatBoost text model (model_tuner), calibrated ----------------------
+    cat_dir = models_dir / outcome / "cat_text_only"
+    if (cat_dir / "cat_text_only.cbm").exists():
+        from catboost import CatBoostClassifier
+        cal = json.loads((cat_dir / "calibration.json").read_text())
+        cb = CatBoostClassifier()
+        cb.load_model(str(cat_dir / "cat_text_only.cbm"))
+        raw = cb.predict_proba(test[[cal.get("text_col", "text")]].fillna(""))[:, 1]
+        p_cat = 1.0 / (1.0 + np.exp(-(cal["w"] * raw + cal["c"])))
+        thr_cat = float(cal["threshold"])
+        results["cat"] = boot_metrics(test[outcome], p_cat, thr_cat)
+        results["cat"]["threshold"] = thr_cat
+        typer.echo(f"\nCatBoost text model (thr {thr_cat:.2f}):\n" + fmt(
+            {k: v for k, v in results["cat"].items() if k != "threshold"}))
+        preds = preds.assign(p_cat=p_cat)
+    else:
+        typer.echo(f"\nno CatBoost model at {cat_dir}; run train_cat.py to include it")
+
     # ---- bertuner final model -----------------------------------------------
     model_dir = models_dir / outcome / "final_model" / "model"
     if model_dir.exists():
@@ -121,11 +143,9 @@ def main(
             {k: v for k, v in results["bert"].items() if k not in ("threshold", "model")}))
         typer.echo("\ncalibration, BERT:")
         typer.echo(calibration_table(test[outcome], p_bert).to_string())
-        preds = test[["id", "subreddit", "stratum", outcome]].assign(
-            p_baseline=p_base, p_bert=p_bert)
+        preds = preds.assign(p_bert=p_bert)
     else:
         typer.echo(f"\nno BERT model at {model_dir}; run train.py first")
-        preds = test[["id", "subreddit", "stratum", outcome]].assign(p_baseline=p_base)
 
     preds.to_csv(out / "test_predictions.csv", index=False)
     (out / "metrics.json").write_text(json.dumps(results, indent=2))

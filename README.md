@@ -13,7 +13,7 @@
   </tr>
 </table>
 
-**Core finding (preliminary).** On 691 randomly sampled r/Vasectomy posts, 48.6% mention a pain word, 27.5% mention a pain word and a duration word, and 4.6% (95% CI 3.3 to 6.5) describe pain persisting three or more months post-procedure under a written clinical definition. Only about one in five posts that mention pain meets the definition. Two independent LLM raters applying the codebook agree at Cohen's kappa 0.94 on the PVPS label (n = 900).
+**Core finding (preliminary).** On 691 randomly sampled r/Vasectomy posts, 48.6% mention a pain word, 27.5% mention a pain word and a duration word, and 4.6% (95% CI 3.3 to 6.5) describe pain persisting three or more months post-procedure under a written clinical definition. Keyword counting overstates the codebook rate by about 10x (95% CI 7.8 to 15.3); only about one in ten posts that mention pain meets the definition. Two independent LLM raters applying the codebook agree at Cohen's kappa 0.94 on the PVPS label (n = 900).
 
 Author: Leonid Shpaner. Affiliation for this work: University of San Diego.
 
@@ -93,8 +93,13 @@ pvps_reddit/
 ├── modeling/
 │   ├── build_splits.py       train / val / test; test = consensus or human labels
 │   ├── train.py              bertuner: Optuna search + final RoBERTa/BERT/DistilBERT
-│   ├── train_cat.py          model_tuner: CatBoost text-only, calibrated, .cbm export
-│   └── evaluation.py         LR baseline, CatBoost, BERT on test; CIs; calibration
+│   ├── train_cat.py          model_tuner: CatBoost text-only, Platt-calibrated, .cbm export
+│   ├── evaluation.py         LR baseline, CatBoost, BERT on test; CIs; calibration
+│   └── score_corpus.py       p_pvps for every cleaned post (trend figure input)
+├── notebooks/
+│   └── paper_results.ipynb   every table and figure for the manuscript (model_metrics)
+├── assets/
+│   └── logo.svg
 ├── data/                     gitignored
 │   ├── raw/                  *_posts.parquet per subreddit
 │   ├── processed/            posts.parquet, monthly_counts.csv, splits/
@@ -146,7 +151,7 @@ make data_gen
 
 Fields kept: `id, subreddit, created_utc, title, selftext, score, num_comments, upvote_ratio, link_flair_text, is_self, over_18, removed_by_category`.
 
-Result (Nov 2026): 26,468 posts from r/Vasectomy (2016 to 2026) and 3,396 from r/postvasectomypain (2018 to 2026).
+Result (Nov 2026): 26,468 posts from r/Vasectomy (2013 to 2026) and 3,396 from r/postvasectomypain (2018 to 2026).
 
 ### 2. Preprocessing
 
@@ -156,7 +161,7 @@ make preprocessing
 
 `core.data.clean_posts` drops link posts, `[removed]`/`[deleted]`/empty bodies, and mod-removed posts; joins title and body into `text`; dedupes on id and on exact text. Writes `data/processed/posts.parquet` and `monthly_counts.csv`.
 
-Result: 23,545 posts (79% of raw). Median 98 words, p90 353.
+Result: 23,545 posts (79% of raw): 20,620 r/Vasectomy, 2,925 r/postvasectomypain. Median 98 words, p90 353.
 
 ### 3. Annotation sample
 
@@ -209,7 +214,7 @@ Prevalence, r/Vasectomy, random stratum (n = 691):
 | pain word + duration word | 27.5% (24.3 to 30.9) |
 | codebook (LLM) | 4.6% (3.3 to 6.5) |
 
-Among late-stage posts only (3+ months), 50.7% report pain, which is the self-selection effect in one number. Stage distribution in the random stratum: 52% early recovery, 19% late, 18% pre-op, 8% other, 2.5% reversal.
+By stage (random stratum): pre-op 0 of 146 positive, early recovery 1 of 419, late (3+ months) 77 of 152 (50.7%), reversal 13 of 20. The late-stage figure is the self-selection effect in one number; the pre/early rows show the codebook's duration rule holding. Stage distribution: 52% early recovery, 19% late, 18% pre-op, 8% other, 2.5% reversal.
 
 ### 6. Splits
 
@@ -232,9 +237,9 @@ make train_smoke       # CPU sanity check: distilbert, 2 trials, 128 tokens
 
 **RoBERTa (bertuner).** `modeling/train.py` wraps `bertuner.BERTuneClassifier` with the fixed splits, searches learning rate, batch size, loss (weighted / focal), label smoothing, dropout, scheduler, and encoder, optimizing validation average precision, then retrains the best configuration and tunes the decision threshold for F1 on validation. Everything is logged to MLflow (`make mlflow_ui`, port 5501). Bio_ClinicalBERT is available as a `MODELS` option for a clinical-vs-general encoder comparison.
 
-Search result (Nov 2026, placeholder test): roberta-base, lr 9e-6, batch 8, weighted loss; validation AUC 0.957, AP 0.866, F1 0.849, Brier 0.092.
+Search result (Dec 2026, consensus test): roberta-base, lr 9e-6, batch 8, weighted loss; validation AUC 0.954, AP 0.861, F1 0.843.
 
-**CatBoost (model_tuner).** `modeling/train_cat.py` follows the `cat_text_only` path from `dusc_nuforc`: `model_tuner.Model` with a passthrough pipeline, `text_features=[0]`, randomized search over CatBoost's text-processing options (BoW, BM25, NaiveBayes), early stopping on validation, sigmoid calibration on validation with `FrozenEstimator`, and export of the native `.cbm` plus `calibration.json`. Uses `custom_splits` so it scores the same test posts as RoBERTa.
+**CatBoost (model_tuner).** `modeling/train_cat.py` follows the `cat_text_only` path from `dusc_nuforc`: `model_tuner.Model` with a passthrough pipeline, `text_features=[0]`, randomized search over CatBoost's text-processing options (BoW, BM25, NaiveBayes), early stopping on validation, Platt calibration fitted on validation probabilities, an F1-tuned threshold on the calibrated validation probabilities, and export of the native `.cbm` plus `calibration.json`. Uses `custom_splits` so it scores the same test posts as RoBERTa.
 
 **TF-IDF + logistic regression** is fit inside `evaluation.py` as the linear baseline.
 
@@ -245,6 +250,20 @@ make eval_bert
 ```
 
 `modeling/evaluation.py` scores all three models on the test split: AUC, average precision, Brier score, and F1 at the tuned threshold, each with a 2,000-resample bootstrap 95% CI, plus a five-bin calibration table for the BERT model. Writes `models/eval/<outcome>/metrics.json` and `test_predictions.csv`.
+
+Consensus test set (n = 181, 28.2% positive):
+
+| model | AUC (95% CI) | AP | Brier | F1 | recall |
+|---|---|---|---|---|---|
+| TF-IDF + LR | 0.964 (0.937 to 0.986) | 0.914 | 0.114 | 0.821 | 0.765 |
+| RoBERTa-base | 0.981 (0.963 to 0.993) | 0.953 | 0.064 | 0.885 | 0.902 |
+
+RoBERTa's advantage is calibration and recall, not ranking. On r/Vasectomy test posts alone its AUC is 0.951 but PPV falls to 0.56 because positives are rare there; corpus-level prevalence is therefore estimated from mean calibrated probability, not thresholded counts (see `score_corpus`).
+
+```bash
+make score_corpus      # p_pvps for all 23,545 posts -> data/processed/posts_scored.parquet
+make paper_results     # executes notebooks/paper_results.ipynb -> outputs/paper/
+```
 
 ### 9. Optional human review
 
@@ -276,7 +295,7 @@ If human labels are added to `human_subset.csv`, `build_splits` switches the tes
 | `CAT_N_ITER` | 0 (use config) | train_cat |
 | `SEED` | 42 | sampling and splits |
 
-`make full_pipeline` runs folders, data pull, preprocessing, and the annotation sample. `make train_eval_pipeline` runs splits, both trainers, and evaluation.
+`make full_pipeline` runs folders, data pull, preprocessing, and the annotation sample. `make train_eval_pipeline` runs splits, both trainers, evaluation, and corpus scoring. `make paper_results` executes the notebook that builds every table and figure.
 
 ---
 
@@ -295,6 +314,8 @@ If human labels are added to `human_subset.csv`, `build_splits` switches the tes
 | train_bert | `models/results/pvps/final_model/`, `final_metrics.json`, MLflow | `models/results/pvps/train.txt` |
 | train_cat | `models/results/pvps/cat_text_only/*.cbm`, `calibration.json` | `models/results/pvps/train_cat.txt` |
 | eval_bert | `models/eval/pvps/metrics.json`, `test_predictions.csv` | `models/eval/pvps/eval.txt` |
+| score_corpus | `data/processed/posts_scored.parquet` | `data/processed/score_corpus.txt` |
+| paper_results | `outputs/paper/*.csv`, `*.png`, `*.svg` | `outputs/paper_results_executed.ipynb` |
 
 ---
 

@@ -69,7 +69,7 @@ def main(
     splits = {s: pd.read_csv(splits_dir / f"{s}.csv") for s in ("train", "val", "test")}
     src = splits["test"]["label_source"].iloc[0]
     typer.echo(f"test labels are {src}" + (
-        "" if src == "human" else "  <-- placeholder, test metrics are NOT reportable"))
+        "" if src in ("human", "consensus") else "  <-- placeholder, test metrics are NOT reportable"))
 
     out = models_dir / outcome
     out.mkdir(parents=True, exist_ok=True)

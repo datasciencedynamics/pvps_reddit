@@ -1,13 +1,22 @@
-pandas
+pandas>=1.3.5,<2.2.3
 pyarrow
 numpy
 requests
 typer
-scikit-learn
+scikit-learn>=1.6,<1.9
 
 # modeling
 bertuner
+model_tuner==0.0.34b8
+catboost
+scikit-optimize
+mlflow
 
 # LLM annotation (one of these, depending on LLM_PROVIDER)
 anthropic
 openai
+
+# paper results notebook
+model_metrics
+matplotlib
+notebook
