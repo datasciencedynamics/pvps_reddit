@@ -8,12 +8,12 @@
       <p>Definition-based measurement of chronic post-vasectomy pain (PVPS) in Reddit posts: a published codebook, LLM annotation under that codebook, a distilled RoBERTa classifier, and a head-to-head comparison against keyword counting on the same posts.</p>
     </td>
     <td valign="middle" width="200" align="center">
-      <img src="https://raw.githubusercontent.com/datasciencedynamics/pvps_reddit/refs/heads/main/assets/logo.svg" alt="pvps_reddit" width="200"/>
+      <img src="assets/logo.svg" alt="pvps_reddit" width="200"/>
     </td>
   </tr>
 </table>
 
-**Core finding (preliminary).** On 691 randomly sampled r/Vasectomy posts, 48.6% mention a pain word, 27.5% mention a pain word and a duration word, and 4.6% (95% CI 3.3 to 6.5) describe pain persisting three or more months post-procedure under a written clinical definition. Keyword counting overstates the codebook rate by about 10x (95% CI 7.8 to 15.3); only about one in ten posts that mention pain meets the definition. Two independent LLM raters applying the codebook agree at Cohen's kappa 0.94 on the PVPS label (n = 900).
+**Core finding (preliminary).** On 691 randomly sampled r/Vasectomy posts, 48.6% mention a pain word, 27.5% mention a pain word and a duration word, and 4.6% (95% CI 3.3 to 6.5) describe pain persisting three or more months post-procedure under a written clinical definition. The any-pain-word rule gives a rate about 10x the codebook rate (ratio 10.5, 95% CI 7.8 to 15.3); only about one in ten posts that mention pain meets the definition. Two independent LLM raters applying the codebook agree at Cohen's kappa 0.94 on the PVPS label (n = 900).
 
 Author: Leonid Shpaner. Affiliation for this work: University of San Diego.
 
@@ -25,6 +25,7 @@ Author: Leonid Shpaner. Affiliation for this work: University of San Diego.
 - [Repository layout](#repository-layout)
 - [Setup](#setup)
 - [Pipeline](#pipeline)
+  - [Run everything, start to finish](#run-everything-start-to-finish)
   - [1. Data pull](#1-data-pull)
   - [2. Preprocessing](#2-preprocessing)
   - [3. Annotation sample](#3-annotation-sample)
@@ -141,6 +142,40 @@ Training RoBERTa at 512 tokens wants a GPU; the full Optuna search (3 encoders, 
 
 Every stage is a Makefile target, writes its outputs under `data/` or `models/`, and tees its console output to a `.txt` log next to those outputs.
 
+### Run everything, start to finish
+
+There are two scenarios. Activate the venv first in both.
+
+**A. Fresh clone (no data yet).** Run in this order. Steps 5 and 6 call a paid API; everything else is free and local.
+
+| # | command | what it does | needs |
+|---|---|---|---|
+| 1 | `make create_folders` | creates `data/` and `models/` | |
+| 2 | `make data_gen` | pulls raw posts | internet |
+| 3 | `make preprocessing` | cleans the corpus | step 2 |
+| 4 | `make label_sample human_subset` | draws the 1,500-post sample, then the 300-post test pool | step 3 |
+| 5 | `make llm_label` | rater A (Sonnet) labels the sample | step 4, API key |
+| 6 | `make llm_label LLM_MODEL=claude-opus-5-5 LLM_TAG=_opus` | rater B (Opus) labels the sample | step 4, API key |
+| 7 | `make llm_vs_llm keyword_label agreement` | kappa, keyword comparison, prevalence | steps 5, 6 |
+| 8 | `make build_splits` | train / val / test | steps 4 to 6 |
+| 9 | `make train_bert` | RoBERTa search and final fit | step 8, GPU |
+| 10 | `make train_cat` | CatBoost baseline | step 8 |
+| 11 | `make eval_bert` | test metrics for all models | steps 9, 10 |
+| 12 | `make score_corpus` | scores every cleaned post | step 9, GPU |
+| 13 | `make paper_results` | every table and figure | all of the above |
+
+Shortcuts: `make full_pipeline` covers steps 1 to 3 plus `label_sample`, and stops before the paid steps. `make train_eval_pipeline` covers steps 8 to 12.
+
+**B. Data and labels already exist.** Start at step 7:
+
+```bash
+make llm_vs_llm keyword_label agreement
+make train_eval_pipeline
+make paper_results
+```
+
+> **Warning:** once posts are labeled, do not rerun `data_gen`, `label_sample`, or `full_pipeline` in the same folder. `data_gen` appends new posts, and `label_sample` overwrites `label_sample.csv` with a draw that may no longer match the paid labels. Back up first: `cp -r data/labels data/labels_backup`.
+
 ### 1. Data pull
 
 ```bash
@@ -167,6 +202,7 @@ Result: 23,545 posts (79% of raw): 20,620 r/Vasectomy, 2,925 r/postvasectomypain
 
 ```bash
 make label_sample
+make human_subset     # 300-post pool that becomes the test set
 ```
 
 Two strata, both labeled:
@@ -258,7 +294,9 @@ Consensus test set (n = 181, 28.2% positive):
 | TF-IDF + LR | 0.964 (0.937 to 0.986) | 0.914 | 0.114 | 0.821 | 0.765 |
 | RoBERTa-base | 0.981 (0.963 to 0.993) | 0.953 | 0.064 | 0.885 | 0.902 |
 
-RoBERTa's advantage is calibration and recall, not ranking. On r/Vasectomy test posts alone its AUC is 0.951 but PPV falls to 0.56 because positives are rare there; corpus-level prevalence is therefore estimated from mean calibrated probability, not thresholded counts (see `score_corpus`).
+RoBERTa improves mainly on recall and Brier score. On r/Vasectomy test posts alone its AUC is 0.951 and its PPV is 0.56, because positives are rare there.
+
+Corpus scores from `score_corpus` are provisional. The model was trained on an enriched sample (about 26% positive) with a weighted loss, so its mean probability is expected to run high on r/Vasectomy, where about 5% of posts are positive. The prevalence estimate to cite is the random-stratum figure (4.6%).
 
 ```bash
 make score_corpus      # p_pvps for all 23,545 posts -> data/processed/posts_scored.parquet
@@ -270,7 +308,6 @@ make paper_results     # executes notebooks/paper_results.ipynb -> outputs/paper
 The repo carries tooling for human annotation that is not currently used:
 
 ```bash
-make human_subset                                   # draw the 300-post subset
 make label LABEL_LIMIT=50                           # terminal labeler, resumable
 make survey SURVEY_NAME=reviewer SURVEY_RANDOM=50   # single-file HTML survey for a phone
 make import_survey SURVEY_CSV=path/to/returned.csv  # merge a reviewer's answers
@@ -339,9 +376,9 @@ Key rules: label what the author reports, not what you infer; pain under three m
 
 - **Definition over keywords.** The prior Reddit estimate was a word count. The codebook makes "PVPS-positive" an operational definition that two raters can apply independently and that a classifier can learn.
 - **Two strata.** A pure random sample would yield too few positives to train on; a keyword-enriched sample would bias prevalence. Both are drawn, both are labeled, and prevalence is reported from the random stratum only.
-- **LLM annotation without human adjudication.** This is a stated limitation, not a hidden one. Reliability is reported as agreement between two independent models under the same codebook (kappa 0.94 on the primary label). The paper is framed as a measurement-methods contribution, and every label, reason, and disagreement is released so the check can be run by anyone.
+- **LLM annotation without human adjudication.** This is a stated limitation. Reliability is reported as agreement between two independent models under the same codebook (kappa 0.94 on the primary label). The paper is framed as a measurement-methods contribution, and the pipeline saves every label, reason, and disagreement under `data/labels/` for audit (`data/` is gitignored, so release needs a separate deposit).
 - **Consensus test set.** Models are evaluated only on subset posts where both raters agree, so test labels are not one model's opinion.
-- **Three classifiers.** A linear baseline, a gradient-boosted text model, and a transformer. The transformer's value is calibration, which matters because the headline number is a mean of probabilities.
+- **Three classifiers.** A linear baseline, a gradient-boosted text model, and a transformer. The headline prevalence comes from the labeled random stratum and does not depend on any classifier.
 - **Keyword replication on the same posts.** The comparison with the prior method is within-sample, not across papers.
 
 ---
@@ -367,7 +404,7 @@ Key rules: label what the author reports, not what you infer; pain under three m
 
 ## Ethics
 
-Public, non-interactive forum data. No usernames or author identifiers are retained in processed files; posts are referred to by Reddit post id. No quotes longer than a short fragment appear in reported output. IRB determination is sought through the University of San Diego.
+Public, non-interactive forum data. No usernames or author identifiers are retained in processed files; posts are referred to by Reddit post id. No quotes longer than a short fragment appear in reported output.
 
 ---
 
