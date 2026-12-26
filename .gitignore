@@ -26,3 +26,5 @@ outputs/
 
 # OS
 .DS_Store
+catboost_info/
+notebooks/*.pdf
