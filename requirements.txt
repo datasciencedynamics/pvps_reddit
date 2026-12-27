@@ -10,6 +10,7 @@ bertuner
 model_tuner==0.0.34b8
 catboost
 scikit-optimize
+multiprocess==0.70.17  # 0.70.18-0.70.19 crash at exit on Python 3.12
 mlflow
 
 # LLM annotation (one of these, depending on LLM_PROVIDER)
@@ -20,3 +21,4 @@ openai
 model_metrics
 matplotlib
 notebook
+nbstripout

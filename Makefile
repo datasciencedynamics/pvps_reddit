@@ -303,8 +303,8 @@ train_smoke:
 	$(MAKE) train_bert MODELS=distilbert N_TRIALS=2 MAX_LEN=128
 
 ## Baseline + CatBoost + BERT test metrics with bootstrap CIs and calibration
-.PHONY: eval_bert
-eval_bert:
+.PHONY: eval_models
+eval_models:
 	@for outcome in $(OUTCOMES); do \
 		mkdir -p models/eval/$$outcome; \
 		$(PYTHON_INTERPRETER) $(PROJECT_DIRECTORY)/modeling/evaluation.py \
@@ -335,7 +335,7 @@ paper_results:
 		--output paper_results_executed.ipynb --output-dir outputs \
 		--ExecutePreprocessor.timeout=1800
 
-train_eval_pipeline: build_splits train_bert train_cat eval_bert score_corpus
+train_eval_pipeline: build_splits train_bert train_cat eval_models score_corpus
 
 .PHONY: mlflow_ui
 mlflow_ui:

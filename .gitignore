@@ -28,3 +28,6 @@ outputs/
 .DS_Store
 catboost_info/
 notebooks/*.pdf
+data_backup/
+models_backup/
+notebooks/paper_results_files/

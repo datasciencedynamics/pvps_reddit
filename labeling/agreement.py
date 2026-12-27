@@ -79,8 +79,8 @@ def main(
     # ---- agreement on the human-labeled subset -----------------------------
     done = human.dropna(subset=["pvps"])
     done = done[done["pvps"].astype(str).str.strip() != ""]
-    if done.empty:
-        typer.echo("\nno human labels yet; fill in human_subset.csv first")
+    if len(done) < 30:
+        typer.echo(f"\n{len(done)} human labels; need at least 30 for agreement, skipping")
         raise typer.Exit()
 
     both = done.merge(llm, on="id", suffixes=("", "_llm"))

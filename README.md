@@ -160,7 +160,7 @@ There are two scenarios. Activate the venv first in both.
 | 8 | `make build_splits` | train / val / test | steps 4 to 6 |
 | 9 | `make train_bert` | RoBERTa search and final fit | step 8, GPU |
 | 10 | `make train_cat` | CatBoost baseline | step 8 |
-| 11 | `make eval_bert` | test metrics for all models | steps 9, 10 |
+| 11 | `make eval_models` | test metrics for all models | steps 9, 10 |
 | 12 | `make score_corpus` | scores every cleaned post | step 9, GPU |
 | 13 | `make paper_results` | every table and figure | all of the above |
 
@@ -282,7 +282,7 @@ Search result (Dec 2026, consensus test): roberta-base, lr 9e-6, batch 8, weight
 ### 8. Evaluation
 
 ```bash
-make eval_bert
+make eval_models
 ```
 
 `modeling/evaluation.py` scores all three models on the test split: AUC, average precision, Brier score, and F1 at the tuned threshold, each with a 2,000-resample bootstrap 95% CI, plus a five-bin calibration table for the BERT model. Writes `models/eval/<outcome>/metrics.json` and `test_predictions.csv`.
@@ -350,7 +350,7 @@ If human labels are added to `human_subset.csv`, `build_splits` switches the tes
 | build_splits | `data/processed/splits/{train,val,test}.csv` | `data/processed/build_splits.txt` |
 | train_bert | `models/results/pvps/final_model/`, `final_metrics.json`, MLflow | `models/results/pvps/train.txt` |
 | train_cat | `models/results/pvps/cat_text_only/*.cbm`, `calibration.json` | `models/results/pvps/train_cat.txt` |
-| eval_bert | `models/eval/pvps/metrics.json`, `test_predictions.csv` | `models/eval/pvps/eval.txt` |
+| eval_models | `models/eval/pvps/metrics.json`, `test_predictions.csv` | `models/eval/pvps/eval.txt` |
 | score_corpus | `data/processed/posts_scored.parquet` | `data/processed/score_corpus.txt` |
 | paper_results | `outputs/paper/*.csv`, `*.png`, `*.svg` | `outputs/paper_results_executed.ipynb` |
 
