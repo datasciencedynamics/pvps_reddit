@@ -8,7 +8,7 @@
       <p>Definition-based measurement of chronic post-vasectomy pain (PVPS) in Reddit posts: a published codebook, LLM annotation under that codebook, a distilled RoBERTa classifier, and a head-to-head comparison against keyword counting on the same posts.</p>
     </td>
     <td valign="middle" width="200" align="center">
-      <img src="assets/logo.svg" alt="pvps_reddit" width="200"/>
+      <img src="https://raw.githubusercontent.com/datasciencedynamics/datasciencedynamics.github.io/refs/heads/main/Astro/public/pvps_reddit_logo.svg" alt="pvps_reddit" width="200"/>
     </td>
   </tr>
 </table>
