@@ -6,8 +6,8 @@ typer
 scikit-learn>=1.6,<1.9
 
 # modeling
-bertuner
-model_tuner==0.0.34b8
+bertuner==0.2.4
+model_tuner==0.0.34b10
 catboost
 scikit-optimize
 multiprocess==0.70.17  # 0.70.18-0.70.19 crash at exit on Python 3.12
