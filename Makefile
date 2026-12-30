@@ -251,6 +251,18 @@ agreement:
 		--out-dir ./data/labels \
 	2>&1 | tee data/labels/agreement.txt
 
+## Prevalence, kappa and test AUC without reposted stories (run after eval_models and score_corpus)
+.PHONY: check_reposts
+check_reposts:
+	$(PYTHON_INTERPRETER) $(PROJECT_DIRECTORY)/labeling/check_reposts.py \
+		--posts-file ./data/processed/posts.parquet \
+		--scored-file ./data/processed/posts_scored.parquet \
+		--sample-file ./data/labels/label_sample.csv \
+		--file-a ./data/labels/label_sample_llm.csv \
+		--file-b $(LLM_B_FILE) \
+		--preds-file ./models/eval/pvps/test_predictions.csv \
+	2>&1 | tee data/labels/check_reposts.txt
+
 ################################################################################
 ################################# Training #####################################
 ################################################################################

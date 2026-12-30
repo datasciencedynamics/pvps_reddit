@@ -221,7 +221,7 @@ make llm_label                                      # Claude Sonnet, all 1,500
 make llm_label LLM_MODEL=claude-opus-5-5 LLM_TAG=_opus   # second rater
 ```
 
-`llm_label.py` sends each post with the full `CODEBOOK.md` as the system prompt, temperature 0, and parses a JSON reply with `stage`, `pvps`, `regret`, `secondhand`, and a one-sentence `reason` citing the deciding words. It appends to the output CSV as it goes, skips already-labeled ids on rerun, and halts on billing or auth errors. `LLM_TAG` gives each rater its own file.
+`llm_label.py` sends each post with the full `CODEBOOK.md` as the system prompt, at the models' default sampling settings, and parses a JSON reply with `stage`, `pvps`, `regret`, `secondhand`, and a one-sentence `reason` citing the deciding words. It appends to the output CSV as it goes, skips already-labeled ids on rerun, and halts on billing or auth errors. `LLM_TAG` gives each rater its own file.
 
 The codebook is frozen; any change after labeling begins is a version bump reported in the paper.
 
@@ -251,6 +251,18 @@ Prevalence, r/Vasectomy, random stratum (n = 691):
 | codebook (LLM) | 4.6% (3.3 to 6.5) |
 
 By stage (random stratum): pre-op 0 of 146 positive, early recovery 1 of 419, late (3+ months) 77 of 152 (50.7%), reversal 13 of 20. The late-stage figure is the self-selection effect in one number; the pre/early rows show the codebook's duration rule holding. Stage distribution: 52% early recovery, 19% late, 18% pre-op, 8% other, 2.5% reversal.
+
+Reposted stories (`make check_reposts`): about half of r/postvasectomypain is stories copied from other sites, so the key results are also computed on original posts only.
+
+| result | all posts | original posts only |
+|---|---|---|
+| r/Vasectomy prevalence | 4.6% (3.3 to 6.5), n = 691 | 4.5% (3.2 to 6.3), n = 690 |
+| r/postvasectomypain prevalence | 54.1% (44.8 to 63.2), n = 109 | 50.8% (38.6 to 62.9), n = 61 |
+| PVPS kappa, Sonnet vs Opus | 0.942 (0.914 to 0.965), n = 900 | 0.939 (0.904 to 0.972), n = 749 |
+| r/postvasectomypain, mean predicted, full archive | 65.1%, n = 2,925 | 48.1%, n = 1,420 |
+| test AUC, RoBERTa | 0.981 (0.963 to 0.993), n = 181 | 0.967 (0.935 to 0.990), n = 145 |
+| test AUC, CatBoost | 0.976 | 0.969 |
+| test AUC, TF-IDF + LR | 0.964 | 0.943 |
 
 ### 6. Splits
 
@@ -388,7 +400,7 @@ Key rules: label what the author reports, not what you infer; pain under three m
 - No human-annotated gold standard. Inter-model agreement measures consistency, not correctness.
 - Reddit users skew young, male, English-speaking, and North American, and men in pain post more than men who are fine. Forum prevalence is an upper bound on a self-selected population, not an incidence estimate.
 - The codebook is one operationalization of PVPS; the three-month rule follows the common clinical definition but other cut points exist.
-- r/postvasectomypain contains reposted archive stories from older forums; these are kept and flagged as `secondhand`.
+- About half of r/postvasectomypain (1,505 of 2,925 posts, by a text rule) is stories reposted from other sites, some decades old, and 344 carry a metadata block that states the outcome. They are kept; `make check_reposts` reports the results without them.
 - The second LLM rater covered 900 of 1,500 posts at the time of writing.
 
 ---
@@ -396,7 +408,7 @@ Key rules: label what the author reports, not what you infer; pain under three m
 ## Reproducibility
 
 - Seeds: `SEED=42` for sampling and splits; `rstate=222` in `core/config.py` for model_tuner; bertuner trials are seeded through its own `seed` argument.
-- LLM calls are made at temperature 0 with the codebook text as the system prompt; model names are recorded in each label file's `llm_model` column.
+- LLM calls use the codebook text as the system prompt and the models' default sampling settings (these models do not accept a temperature), so relabeling can change some labels; model names are recorded in each label file's `llm_model` column.
 - Every Makefile target logs its console output next to its artifacts.
 - MLflow tracks every Optuna trial and the final model under `mlruns/`.
 
@@ -404,7 +416,7 @@ Key rules: label what the author reports, not what you infer; pain under three m
 
 ## Ethics
 
-Public, non-interactive forum data. No usernames or author identifiers are retained in processed files; posts are referred to by Reddit post id. No quotes longer than a short fragment appear in reported output.
+Public, non-interactive forum data. Reddit author names are not kept as a field, but post text is unedited and reposted stories often include the original poster's username. Post text is not distributed with this repository; posts are referred to by Reddit post id. No quotes longer than a short fragment appear in reported output.
 
 ---
 
