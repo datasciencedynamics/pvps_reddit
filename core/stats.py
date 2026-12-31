@@ -1,35 +1,35 @@
 """
 core/stats.py
 
-Small statistics helpers shared by the labeling and modeling scripts.
+Statistics helpers shared by the labeling and modeling scripts.
+
+The calculations come from epitext (https://pypi.org/project/epitext/), which
+was built from this project. These wrappers keep the old function names and
+return values, so the scripts that import them do not change.
 """
 
 import numpy as np
-from sklearn.metrics import cohen_kappa_score
+import epitext
 
 
 def kappa_ci(a, b, n_boot: int = 2000, seed: int = 42):
     """Cohen's kappa with a percentile bootstrap 95% CI.
 
-    Resamples post indices with replacement, recomputes kappa each time,
-    and takes the 2.5th and 97.5th percentiles.
+    Returns (kappa, ci_low, ci_high), the same as before the switch to epitext.
     """
-    a, b = np.asarray(a), np.asarray(b)
-    k = cohen_kappa_score(a, b)
-    rng = np.random.default_rng(seed)
-    boots = []
-    for _ in range(n_boot):
-        i = rng.integers(0, len(a), len(a))
-        if len(set(a[i]) | set(b[i])) < 2:
-            continue
-        boots.append(cohen_kappa_score(a[i], b[i]))
-    lo, hi = np.percentile(boots, [2.5, 97.5])
-    return k, lo, hi
+    r = epitext.kappa(a, b, n_boot=n_boot, seed=seed)
+    return r.value, r.ci_low, r.ci_high
 
 
 def wilson(p_hat: float, n: int, z: float = 1.96):
-    """Wilson score interval for a proportion; better than Wald near 0 or 1."""
-    denom = 1 + z**2 / n
-    centre = (p_hat + z**2 / (2 * n)) / denom
-    half = z * np.sqrt(p_hat * (1 - p_hat) / n + z**2 / (4 * n**2)) / denom
-    return centre - half, centre + half
+    """Wilson score interval for a proportion; better than Wald near 0 or 1.
+
+    epitext.prevalence takes the 0/1 labels, so rebuild them from the rate
+    and the count. Only the default 95% interval (z = 1.96) is supported.
+    """
+    if z != 1.96:
+        raise ValueError("epitext gives 95% intervals only (z = 1.96)")
+    positives = int(round(p_hat * n))
+    labels = np.r_[np.ones(positives), np.zeros(n - positives)]
+    r = epitext.prevalence(labels)
+    return r.ci_low, r.ci_high

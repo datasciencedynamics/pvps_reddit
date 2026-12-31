@@ -12,13 +12,12 @@ catboost
 scikit-optimize
 multiprocess==0.70.17  # 0.70.18-0.70.19 crash at exit on Python 3.12
 mlflow
-
 # LLM annotation (one of these, depending on LLM_PROVIDER)
 anthropic
 openai
-
 # paper results notebook
 model_metrics
 matplotlib
 notebook
 nbstripout
+epitext==0.0.0a2
