@@ -347,7 +347,7 @@ paper_results:
 		--output paper_results_executed.ipynb --output-dir outputs \
 		--ExecutePreprocessor.timeout=1800
 
-train_eval_pipeline: build_splits train_bert train_cat eval_models score_corpus
+train_eval_pipeline: build_splits train_bert train_cat eval_models score_corpus corpus_prevalence
 
 .PHONY: mlflow_ui
 mlflow_ui:
@@ -386,3 +386,8 @@ export PRINT_HELP_PYSCRIPT
 
 help:
 	@$(PYTHON_INTERPRETER) -c "${PRINT_HELP_PYSCRIPT}" < $(MAKEFILE_LIST)
+
+## Calibration check and corrected corpus prevalence (epitext)
+.PHONY: corpus_prevalence
+corpus_prevalence:
+	$(PYTHON_INTERPRETER) $(PROJECT_DIRECTORY)/modeling/corpus_prevalence.py --outcome pvps 2>&1 | tee data/processed/corpus_prevalence.txt
