@@ -10,6 +10,11 @@ Corpus-level PVPS prevalence by subreddit, using epitext.
    subreddit, corrected by the model's average error from step 1, with a 95%
    interval that carries over how uncertain that error is.
 
+Both steps run twice: on all posts, and on original posts only (stories
+reposted from other sites removed, by the rule in labeling/check_reposts.py).
+A correction needs at least 10 held-out posts; below that, only the plain
+mean is reported.
+
 Run after `make score_corpus`. Writes one CSV per step.
 
 Usage:
@@ -22,15 +27,24 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # project root
 
 import epitext
+import numpy as np
 import pandas as pd
 import typer
 
+from labeling.check_reposts import flag_reposts
+
 app = typer.Typer(add_completion=False)
+MIN_HELDOUT = 10  # epitext needs at least 10 labeled texts to correct
+
+
+def as_dict(r):
+    return r._asdict() if hasattr(r, "_asdict") else dict(vars(r))
 
 
 @app.command()
 def main(
     outcome: str = typer.Option("pvps"),
+    posts_file: Path = typer.Option(Path("data/processed/posts.parquet")),
     scored_file: Path = typer.Option(Path("data/processed/posts_scored.parquet")),
     sample_file: Path = typer.Option(Path("data/labels/label_sample.csv")),
     llm_file: Path = typer.Option(Path("data/labels/label_sample_llm.csv")),
@@ -42,6 +56,9 @@ def main(
     pcol, lcol = f"p_{outcome}", f"llm_{outcome}"
     scored = pd.read_parquet(scored_file)
     scored[pcol] = scored[pcol].astype("float64")
+    reposts = flag_reposts(pd.read_parquet(posts_file)[["id", "subreddit", "text"]])
+    scored = scored.merge(reposts[["id", "repost"]], on="id", how="left")
+    scored["repost"] = scored["repost"].fillna(False).astype(bool)
 
     # held-out random sample: random stratum, inside the test pool
     sample = pd.read_csv(sample_file)[["id", "stratum"]]
@@ -49,23 +66,35 @@ def main(
     heldout_ids = set(pd.read_csv(heldout_file)["id"])
     held = (sample[(sample["stratum"] == "random") & sample["id"].isin(heldout_ids)]
             .merge(labels, on="id")
-            .merge(scored[["id", "subreddit", pcol]], on="id")
+            .merge(scored[["id", "subreddit", "repost", pcol]], on="id")
             .dropna(subset=[lcol]))
 
-    # 1. calibration check, overall and per subreddit
-    cal = epitext.calibration_by_group(held[lcol].astype(int), held[pcol], held["subreddit"])
+    cal_rows, prev_rows = [], []
+    for posts_kept, keep in [("all posts", lambda d: d),
+                             ("original posts", lambda d: d[~d["repost"]])]:
+        h, corpus = keep(held), keep(scored)
+
+        # 1. calibration check, overall and per subreddit
+        cal = epitext.calibration_by_group(h[lcol].astype(int), h[pcol], h["subreddit"])
+        cal.insert(0, "posts", posts_kept)
+        cal_rows.append(cal)
+
+        # 2. corrected corpus prevalence per subreddit
+        for sub, c in corpus.groupby("subreddit"):
+            g = h[h["subreddit"] == sub]
+            if len(g) >= MIN_HELDOUT:
+                r = as_dict(epitext.corpus_prevalence(c[pcol], g[lcol].astype(int), g[pcol]))
+            else:  # too few held-out posts to correct
+                r = {"mean_probability": float(c[pcol].mean()), "adjusted": np.nan,
+                     "ci_low": np.nan, "ci_high": np.nan, "n_corpus": len(c), "n_checked": len(g)}
+            prev_rows.append({"posts": posts_kept, "subreddit": sub, **r})
+
+    cal = pd.concat(cal_rows, ignore_index=True)
+    prev = pd.DataFrame(prev_rows)
     typer.echo("Calibration on held-out random posts (difference = mean p - label rate):")
     typer.echo(cal.round(4).to_string(index=False))
-
-    # 2. corrected corpus prevalence per subreddit
-    rows = []
-    for sub, g in held.groupby("subreddit"):
-        corpus_p = scored.loc[scored["subreddit"] == sub, pcol]
-        r = epitext.corpus_prevalence(corpus_p, g[lcol].astype(int), g[pcol])
-        rows.append({"subreddit": sub, **r._asdict()} if hasattr(r, "_asdict")
-                    else {"subreddit": sub, **vars(r)})
-    prev = pd.DataFrame(rows)
-    typer.echo("\nCorpus prevalence (mean probability, corrected by the held-out error):")
+    typer.echo("\nCorpus prevalence (mean probability, corrected by the held-out error;"
+               f" blank when fewer than {MIN_HELDOUT} held-out posts):")
     typer.echo(prev.round(4).to_string(index=False))
 
     out_dir.mkdir(parents=True, exist_ok=True)
